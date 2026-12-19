@@ -15,14 +15,15 @@ import {
   QrCode,
   CheckCircle2,
   Lock,
-  Award,
-  PackageCheck,
   Loader2,
   Flame,
-  HelpCircle,
   RotateCcw,
   Plus,
-  Minus
+  Minus,
+  Gift,
+  Home,
+  BadgeCheck,
+  MessageCircle
 } from 'lucide-react';
 import AdminPanel from './AdminPanel';
 
@@ -159,50 +160,64 @@ export default function App() {
 
   // Live Sales Toast State
   const [salesNotification, setSalesNotification] = useState<{
-    name: string;
+    firstName: string;
     state: string;
     units: number;
     timeAgo: string;
   } | null>(null);
+  const [isToastVisible, setIsToastVisible] = useState<boolean>(false);
 
   // Fotos reais do produto + cenários
   const productImages = [
+    "/assets/aistudio/image_e3ee5807.jpeg",
     "/assets/aistudio/IMG_9508_efca787f.jpeg",
     "/src/assets/images/jesus_on_car_dashboard_1797706323402.jpg",
     "/src/assets/images/jesus_on_office_desk_1797706323445.jpg",
-    "/src/assets/images/jesus_on_bookshelf_1797706333066.jpg",
     "/assets/aistudio/IMG_9510_7162c745.jpeg"
   ];
 
   useEffect(() => {
-    const triggerNotification = () => {
-      const randomName = BUYER_NAMES[Math.floor(Math.random() * BUYER_NAMES.length)];
-      const randomState = BRAZILIAN_STATES[Math.floor(Math.random() * BRAZILIAN_STATES.length)];
-      const randomUnitsList = [1, 3, 3, 5, 5, 10];
-      const randomUnits = randomUnitsList[Math.floor(Math.random() * randomUnitsList.length)];
-      const randomMinutes = Math.floor(Math.random() * 4) + 1;
+    let hideTimer: ReturnType<typeof setTimeout> | undefined;
+    let removeTimer: ReturnType<typeof setTimeout> | undefined;
+    let nextTimer: ReturnType<typeof setTimeout> | undefined;
+    let isCancelled = false;
 
-      setSalesNotification({
-        name: randomName,
-        state: randomState,
-        units: randomUnits,
-        timeAgo: `há ${randomMinutes} min`
-      });
+    const scheduleNext = (delayMs: number) => {
+      nextTimer = setTimeout(() => {
+        if (isCancelled) return;
+        const randomName = BUYER_NAMES[Math.floor(Math.random() * BUYER_NAMES.length)];
+        const randomState = BRAZILIAN_STATES[Math.floor(Math.random() * BRAZILIAN_STATES.length)];
+        const randomUnitsList = [1, 3, 3, 5, 5, 10];
+        const randomUnits = randomUnitsList[Math.floor(Math.random() * randomUnitsList.length)];
+        const randomMinutes = Math.floor(Math.random() * 4) + 1;
 
-      setTimeout(() => {
-        setSalesNotification(null);
-      }, 4000);
+        setSalesNotification({
+          firstName: randomName.split(' ')[0],
+          state: randomState,
+          units: randomUnits,
+          timeAgo: `há ${randomMinutes} min`
+        });
+        setIsToastVisible(true);
+
+        hideTimer = setTimeout(() => {
+          if (isCancelled) return;
+          setIsToastVisible(false);
+          removeTimer = setTimeout(() => {
+            if (isCancelled) return;
+            setSalesNotification(null);
+            scheduleNext(Math.floor(Math.random() * 6000) + 15000);
+          }, 300);
+        }, 3500);
+      }, delayMs);
     };
 
-    const initialTimer = setTimeout(triggerNotification, 5000);
-
-    const interval = setInterval(() => {
-      triggerNotification();
-    }, Math.floor(Math.random() * 5000) + 10000);
+    scheduleNext(8000);
 
     return () => {
-      clearTimeout(initialTimer);
-      clearInterval(interval);
+      isCancelled = true;
+      if (nextTimer) clearTimeout(nextTimer);
+      if (hideTimer) clearTimeout(hideTimer);
+      if (removeTimer) clearTimeout(removeTimer);
     };
   }, []);
 
@@ -221,8 +236,10 @@ export default function App() {
   const shippingFee = checkoutUnits >= 10 ? 0 : 25.00;
   const totalPrice = subtotal + shippingFee;
 
-  const handleOpenCheckout = () => {
-    setCheckoutUnits(selectedUnits);
+  const handleOpenCheckout = (unitsOverride?: number) => {
+    const targetUnits = typeof unitsOverride === 'number' ? unitsOverride : selectedUnits;
+    setSelectedUnits(targetUnits);
+    setCheckoutUnits(targetUnits);
     setOrderPlaced(false);
     setIsSubmitting(false);
     setSubmitError('');
@@ -421,13 +438,19 @@ export default function App() {
               <img 
                 src={productImages[activeImage]} 
                 alt="Mini Jesus Sentado 7cm" 
-                className="w-full h-full object-cover object-[50%_58%] transition-transform duration-300"
+                className={`w-full h-full object-cover transition-transform duration-300 ${
+                  activeImage === 0
+                    ? 'object-[50%_52%]'
+                    : activeImage === 1
+                    ? 'object-[50%_58%]'
+                    : 'object-center'
+                }`}
               />
               <div className="absolute top-2.5 left-2.5 bg-red-700 text-white text-[10px] sm:text-xs font-bold px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full shadow">
                 7 cm de Altura
               </div>
               <div className="absolute bottom-2.5 right-2.5 bg-black/60 backdrop-blur text-white text-[10px] sm:text-[11px] px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-md">
-                {activeImage === 0 ? "Foto Real do Produto" : "Cenário de Uso"}
+                {activeImage === 1 || activeImage === 4 ? "Foto Real do Produto" : "Cenário de Uso"}
               </div>
             </div>
             
@@ -441,7 +464,13 @@ export default function App() {
                     activeImage === idx ? 'border-red-700 ring-2 ring-red-700/20 shadow scale-105' : 'border-stone-200 opacity-60 hover:opacity-100'
                   }`}
                 >
-                  <img src={img} alt={`Miniatura Jesus ${idx + 1}`} className="w-full h-full object-cover" />
+                  <img
+                    src={img}
+                    alt={`Miniatura Jesus ${idx + 1}`}
+                    className={`w-full h-full object-cover ${
+                      idx === 0 ? 'object-[50%_52%]' : idx === 1 ? 'object-[50%_58%]' : 'object-center'
+                    }`}
+                  />
                 </button>
               ))}
             </div>
@@ -559,7 +588,7 @@ export default function App() {
               </div>
 
               <button
-                onClick={handleOpenCheckout}
+                onClick={() => handleOpenCheckout()}
                 className="w-full bg-red-700 hover:bg-red-800 active:bg-red-900 text-white font-bold py-4 px-6 rounded-xl shadow-lg shadow-red-700/30 transition-all transform active:scale-[0.99] flex items-center justify-center gap-3 text-base sm:text-lg cursor-pointer"
               >
                 <Lock className="w-5 h-5 text-yellow-300" />
@@ -567,181 +596,367 @@ export default function App() {
                 <ArrowRight className="w-5 h-5" />
               </button>
 
-              <div className="flex items-center justify-center gap-4 mt-3 text-xs text-stone-500 font-medium">
+              <div className="flex items-center justify-center gap-3 mt-3 text-[11px] sm:text-xs text-stone-500 font-medium">
                 <span className="flex items-center gap-1">
-                  <ShieldCheck className="w-4 h-4 text-emerald-600" /> Pagamento 100% Seguro Pix
+                  <ShieldCheck className="w-4 h-4 text-emerald-600" /> Compra 100% segura
                 </span>
+                <span aria-hidden="true" className="text-stone-300">·</span>
+                <span>Envio para todo o Brasil</span>
               </div>
             </div>
 
           </div>
         </div>
 
-        {/* Persuasion Section: Por que ter o seu Mini Jesus? */}
-        <section className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-stone-100 mb-10">
-          <div className="text-center max-w-xl mx-auto mb-8">
-            <span className="text-xs font-bold uppercase tracking-wider text-red-700 bg-red-50 px-3 py-1 rounded-full border border-red-100">
-              Transformação & Significado
-            </span>
-            <h3 className="text-xl sm:text-2xl font-extrabold text-stone-900 mt-2">
-              Mais que um enfeite, um símbolo de proteção
+        {/* Compact Trust Strip */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-white border border-stone-200/80 rounded-2xl p-3.5 sm:p-4 mb-8 shadow-xs">
+          <div className="flex items-center gap-2.5 text-left">
+            <Truck className="w-4 h-4 text-red-700 shrink-0" />
+            <div className="text-[11px] sm:text-xs leading-tight">
+              <div className="font-bold text-stone-900">Todo o Brasil</div>
+              <div className="text-stone-500">Embalagem protegida</div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2.5 text-left">
+            <BadgeCheck className="w-4 h-4 text-amber-700 shrink-0" />
+            <div className="text-[11px] sm:text-xs leading-tight">
+              <div className="font-bold text-stone-900">7 cm em detalhes</div>
+              <div className="text-stone-500">Acabamento fiel à foto</div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2.5 text-left">
+            <RotateCcw className="w-4 h-4 text-emerald-700 shrink-0" />
+            <div className="text-[11px] sm:text-xs leading-tight">
+              <div className="font-bold text-stone-900">Garantia 7 dias</div>
+              <div className="text-stone-500">Compra sem risco</div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2.5 text-left">
+            <MessageCircle className="w-4 h-4 text-red-700 shrink-0" />
+            <div className="text-[11px] sm:text-xs leading-tight">
+              <div className="font-bold text-stone-900">Atendimento direto</div>
+              <div className="text-stone-500">Retorno no WhatsApp</div>
+            </div>
+          </div>
+        </div>
+
+        {/* Persuasion Section: Emotional Value & Craft Details */}
+        <section className="bg-white rounded-2xl p-5 sm:p-8 shadow-sm border border-stone-200/80 mb-8 space-y-6">
+          <div className="text-center max-w-xl mx-auto">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-red-700">
+              Mais que um enfeite
+            </p>
+            <h3 className="text-xl sm:text-2xl font-extrabold text-stone-900 mt-1 text-balance">
+              Um pequeno gesto de fé que transforma o seu dia
             </h3>
-            <p className="text-stone-600 text-sm mt-1">
-              Descubra por que mais de 5.000 lares brasileiros já garantiram o seu:
+            <p className="text-stone-600 text-xs sm:text-sm mt-1.5 leading-relaxed">
+              Na correria da rotina, olhar para um símbolo simples de paz traz leveza para o coração — e emociona quem ganha de presente.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-            <div className="bg-stone-50 p-5 rounded-2xl border border-stone-200 flex items-start gap-4">
-              <div className="w-12 h-12 rounded-xl bg-red-100 text-red-700 flex items-center justify-center shrink-0 font-bold text-lg">
-                🙏
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div className="bg-stone-50/80 p-4 rounded-xl border border-stone-200/80 flex items-start gap-3">
+              <div className="w-9 h-9 rounded-lg bg-red-50 text-red-700 border border-red-100 flex items-center justify-center shrink-0">
+                <Car className="w-4 h-4" />
               </div>
               <div>
-                <h4 className="font-extrabold text-stone-900 mb-1 text-base">Fé em Todos os Momentos</h4>
-                <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
-                  Leve serenidade para o trânsito caótico ou transforme sua mesa de trabalho em um ambiente de paz.
+                <h4 className="font-bold text-stone-900 text-sm">Paz no trânsito</h4>
+                <p className="text-xs text-stone-600 leading-relaxed mt-0.5">
+                  Acompanha suas idas e vindas sem atrapalhar a visão no painel.
                 </p>
               </div>
             </div>
 
-            <div className="bg-stone-50 p-5 rounded-2xl border border-stone-200 flex items-start gap-4">
-              <div className="w-12 h-12 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0 font-bold text-lg">
-                🎁
+            <div className="bg-stone-50/80 p-4 rounded-xl border border-stone-200/80 flex items-start gap-3">
+              <div className="w-9 h-9 rounded-lg bg-amber-50 text-amber-800 border border-amber-100 flex items-center justify-center shrink-0">
+                <Briefcase className="w-4 h-4" />
               </div>
               <div>
-                <h4 className="font-extrabold text-stone-900 mb-1 text-base">O Presente Perfeito</h4>
-                <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
-                  Surpreenda quem você ama com uma lembrança única, emocionante e repleta de significado espiritual.
+                <h4 className="font-bold text-stone-900 text-sm">Presença no trabalho</h4>
+                <p className="text-xs text-stone-600 leading-relaxed mt-0.5">
+                  Um lembrete silencioso de força e calma nos dias mais corridos.
                 </p>
+              </div>
+            </div>
+
+            <div className="bg-stone-50/80 p-4 rounded-xl border border-stone-200/80 flex items-start gap-3">
+              <div className="w-9 h-9 rounded-lg bg-amber-50 text-amber-800 border border-amber-100 flex items-center justify-center shrink-0">
+                <Home className="w-4 h-4" />
+              </div>
+              <div>
+                <h4 className="font-bold text-stone-900 text-sm">Cantinho abençoado</h4>
+                <p className="text-xs text-stone-600 leading-relaxed mt-0.5">
+                  Combina com estante, criado-mudo, livros ou ao lado da Bíblia.
+                </p>
+              </div>
+            </div>
+
+            <div className="bg-stone-50/80 p-4 rounded-xl border border-stone-200/80 flex items-start gap-3">
+              <div className="w-9 h-9 rounded-lg bg-red-50 text-red-700 border border-red-100 flex items-center justify-center shrink-0">
+                <Gift className="w-4 h-4" />
+              </div>
+              <div>
+                <h4 className="font-bold text-stone-900 text-sm">Presente que emociona</h4>
+                <p className="text-xs text-stone-600 leading-relaxed mt-0.5">
+                  Lembrança acessível e cheia de significado para mães, avós e amigos.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="pt-5 border-t border-stone-100">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-stone-500 text-center mb-3.5">
+              Por que o nosso faz diferença
+            </h4>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-2.5 gap-x-6 max-w-2xl mx-auto text-xs sm:text-sm text-stone-700">
+              <div className="flex items-center gap-2">
+                <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span><strong>7 cm exatos:</strong> discreto, charmoso e proporcional</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span><strong>Acabamento nítido:</strong> rosto, manto e detalhes fiéis à foto</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span><strong>Apoio firme:</strong> feito para sentar com estabilidade em superfícies planas</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span><strong>Envio protegido:</strong> embalado com cuidado para chegar inteiro</span>
               </div>
             </div>
           </div>
         </section>
 
         {/* Ambientes / Inspiração de Uso */}
-        <section className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-stone-100 mb-10">
-          <div className="text-center max-w-xl mx-auto mb-8">
-            <span className="text-xs font-bold uppercase tracking-wider text-red-700 bg-red-50 px-3 py-1 rounded-full border border-red-100">
-              Inspiração de Uso
-            </span>
-            <h3 className="text-xl sm:text-2xl font-extrabold text-stone-900 mt-2">
+        <section className="bg-white rounded-2xl p-5 sm:p-8 shadow-sm border border-stone-200/80 mb-8">
+          <div className="text-center max-w-xl mx-auto mb-6">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-red-700">
+              Veja na prática
+            </p>
+            <h3 className="text-xl sm:text-2xl font-extrabold text-stone-900 mt-1 text-balance">
               Em todos os lugares com você
             </h3>
-            <p className="text-stone-600 text-sm mt-1">
-              Veja o Mini Jesus Sentado em diferentes ambientes reais do seu dia a dia:
+            <p className="text-stone-600 text-xs sm:text-sm mt-1">
+              Escolha onde o seu vai ficar — ou leve mais de um para não precisar escolher.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-            <div className="bg-stone-50 rounded-xl overflow-hidden border border-stone-200 shadow-sm flex flex-col">
-              <div className="aspect-[4/3] relative overflow-hidden">
-                <img src="/src/assets/images/jesus_on_car_dashboard_1797706323402.jpg" alt="No Carro" className="w-full h-full object-cover hover:scale-105 transition-transform" />
-                <div className="absolute bottom-2 left-2 bg-black/70 backdrop-blur text-white text-xs px-2.5 py-1 rounded-md font-medium">
-                  🚗 No Painel do Carro
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5">
+            <div className="bg-stone-50 rounded-xl overflow-hidden border border-stone-200/80 flex flex-col">
+              <div className="aspect-[4/3] relative overflow-hidden bg-stone-100">
+                <img
+                  src="/src/assets/images/jesus_on_car_dashboard_1797706323402.jpg"
+                  alt="Mini Jesus no painel do carro"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
+                />
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent pt-6 pb-2 px-3">
+                  <span className="text-white text-xs font-bold">No Painel do Carro</span>
                 </div>
               </div>
-              <div className="p-4 flex-1 flex flex-col justify-between">
-                <p className="text-xs text-stone-600">
-                  Leva proteção e tranquilidade para as suas viagens e deslocamentos no trânsito.
-                </p>
-                <div className="mt-3 text-xs font-bold text-red-700 flex items-center gap-1">
-                  <Check className="w-3.5 h-3.5" /> Encaixe perfeito no painel
-                </div>
-              </div>
-            </div>
-
-            <div className="bg-stone-50 rounded-xl overflow-hidden border border-stone-200 shadow-sm flex flex-col">
-              <div className="aspect-[4/3] relative overflow-hidden">
-                <img src="/src/assets/images/jesus_on_office_desk_1797706323445.jpg" alt="Mesa de Trabalho" className="w-full h-full object-cover hover:scale-105 transition-transform" />
-                <div className="absolute bottom-2 left-2 bg-black/70 backdrop-blur text-white text-xs px-2.5 py-1 rounded-md font-medium">
-                  💻 Mesa de Trabalho / Escritório
-                </div>
-              </div>
-              <div className="p-4 flex-1 flex flex-col justify-between">
-                <p className="text-xs text-stone-600">
-                  Um lembrete diário de paz e serenidade durante as horas de estudo ou trabalho.
-                </p>
-                <div className="mt-3 text-xs font-bold text-red-700 flex items-center gap-1">
-                  <Check className="w-3.5 h-3.5" /> Inspiração no escritório
-                </div>
+              <div className="p-3.5 text-xs text-stone-600 leading-relaxed">
+                Companhia de fé e tranquilidade em cada trajeto do seu dia.
               </div>
             </div>
 
-            <div className="bg-stone-50 rounded-xl overflow-hidden border border-stone-200 shadow-sm flex flex-col">
-              <div className="aspect-[4/3] relative overflow-hidden">
-                <img src="/src/assets/images/jesus_on_bookshelf_1797706333066.jpg" alt="Sobre Livros ou Bíblia" className="w-full h-full object-cover hover:scale-105 transition-transform" />
-                <div className="absolute bottom-2 left-2 bg-black/70 backdrop-blur text-white text-xs px-2.5 py-1 rounded-md font-medium">
-                  📖 Sobre Livros ou Bíblia
+            <div className="bg-stone-50 rounded-xl overflow-hidden border border-stone-200/80 flex flex-col">
+              <div className="aspect-[4/3] relative overflow-hidden bg-stone-100">
+                <img
+                  src="/src/assets/images/jesus_on_office_desk_1797706323445.jpg"
+                  alt="Mini Jesus na mesa de trabalho"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
+                />
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent pt-6 pb-2 px-3">
+                  <span className="text-white text-xs font-bold">Mesa de Trabalho</span>
                 </div>
               </div>
-              <div className="p-4 flex-1 flex flex-col justify-between">
-                <p className="text-xs text-stone-600">
-                  Componha um cantinho de oração e reflexão elegante e cheio de significado.
+              <div className="p-3.5 text-xs text-stone-600 leading-relaxed">
+                Traz leveza e inspira boas decisões durante o estudo ou expediente.
+              </div>
+            </div>
+
+            <div className="bg-stone-50 rounded-xl overflow-hidden border border-stone-200/80 flex flex-col">
+              <div className="aspect-[4/3] relative overflow-hidden bg-stone-100">
+                <img
+                  src="/src/assets/images/jesus_on_bookshelf_1797706333066.jpg"
+                  alt="Mini Jesus sobre livros ou Bíblia"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
+                />
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent pt-6 pb-2 px-3">
+                  <span className="text-white text-xs font-bold">Livros ou Bíblia</span>
+                </div>
+              </div>
+              <div className="p-3.5 text-xs text-stone-600 leading-relaxed">
+                Destaque delicado para montar seu cantinho de oração em casa.
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-6 text-center">
+            <button
+              type="button"
+              onClick={() => handleOpenCheckout()}
+              className="bg-red-700 hover:bg-red-800 active:bg-red-900 text-white font-bold py-3.5 px-7 rounded-xl shadow-md shadow-red-700/20 text-sm sm:text-base transition-all inline-flex items-center gap-2 cursor-pointer"
+            >
+              <span>Quero Meu Jesuizinho 🙏</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+        </section>
+
+        {/* Smart Kit Anchoring Section */}
+        <section className="bg-white rounded-2xl p-5 sm:p-8 shadow-sm border border-stone-200/80 mb-8">
+          <div className="text-center max-w-xl mx-auto mb-6">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-amber-800">
+              Escolha inteligente
+            </p>
+            <h3 className="text-xl sm:text-2xl font-extrabold text-stone-900 mt-1 text-balance">
+              Por que tanta gente leva o kit com 3, 5 ou 10?
+            </h3>
+            <p className="text-stone-600 text-xs sm:text-sm mt-1">
+              O frete é o mesmo para 1, 3 ou 5 unidades — então aproveitar em kit compensa muito mais.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="rounded-xl border-2 border-red-700 bg-red-50/30 p-4 flex flex-col justify-between">
+              <div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <h4 className="font-extrabold text-stone-900 text-base">Kit 3 Unidades</h4>
+                  <span className="text-[11px] font-bold text-red-700">Mais pedido</span>
+                </div>
+                <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
+                  <span className="text-2xl font-extrabold text-stone-900">R$ 40,00</span>
+                  <span className="text-[11px] text-stone-500">R$ 13,33 cada</span>
+                </div>
+                <p className="text-xs text-stone-600 leading-relaxed mt-2">
+                  1 pro carro, 1 pra casa ou trabalho e 1 para presentear quem você ama.
                 </p>
-                <div className="mt-3 text-xs font-bold text-red-700 flex items-center gap-1">
-                  <Check className="w-3.5 h-3.5" /> Detalhes mantidos 100% fieis
-                </div>
               </div>
+              <button
+                type="button"
+                onClick={() => handleOpenCheckout(3)}
+                className="mt-4 w-full bg-red-700 hover:bg-red-800 text-white font-bold py-2.5 px-4 rounded-lg text-xs sm:text-sm cursor-pointer transition-colors"
+              >
+                Levar Kit 3
+              </button>
+            </div>
+
+            <div className="rounded-xl border border-stone-200 bg-stone-50/60 p-4 flex flex-col justify-between">
+              <div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <h4 className="font-extrabold text-stone-900 text-base">Kit 5 Unidades</h4>
+                  <span className="text-[11px] font-semibold text-amber-800">Presente</span>
+                </div>
+                <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
+                  <span className="text-2xl font-extrabold text-stone-900">R$ 70,00</span>
+                  <span className="text-[11px] text-stone-500">R$ 14,00 cada</span>
+                </div>
+                <p className="text-xs text-stone-600 leading-relaxed mt-2">
+                  Perfeito para dividir com família, pais, avós e amigos especiais.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleOpenCheckout(5)}
+                className="mt-4 w-full bg-stone-900 hover:bg-stone-800 text-white font-bold py-2.5 px-4 rounded-lg text-xs sm:text-sm cursor-pointer transition-colors"
+              >
+                Levar Kit 5
+              </button>
+            </div>
+
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 flex flex-col justify-between">
+              <div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <h4 className="font-extrabold text-stone-900 text-base">Kit 10 Unidades</h4>
+                  <span className="text-[11px] font-bold text-emerald-700">Frete Grátis</span>
+                </div>
+                <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
+                  <span className="text-2xl font-extrabold text-stone-900">R$ 140,00</span>
+                  <span className="text-[11px] text-emerald-700 font-semibold">economiza R$ 25</span>
+                </div>
+                <p className="text-xs text-stone-600 leading-relaxed mt-2">
+                  Ideal para grupos de oração, igrejas, células ou lembrancinhas.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleOpenCheckout(10)}
+                className="mt-4 w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-2.5 px-4 rounded-lg text-xs sm:text-sm cursor-pointer transition-colors"
+              >
+                Levar Kit 10
+              </button>
             </div>
           </div>
         </section>
 
         {/* Garantia & FAQ Section */}
-        <section className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-stone-100 mb-10 space-y-8">
+        <section className="bg-white rounded-2xl p-5 sm:p-8 shadow-sm border border-stone-200/80 mb-8 space-y-7">
           
           {/* Garantia Badge */}
-          <div className="bg-gradient-to-r from-emerald-50 to-teal-50 border-2 border-emerald-200 rounded-2xl p-6 text-center">
-            <div className="w-12 h-12 bg-emerald-600 text-white rounded-full flex items-center justify-center mx-auto mb-3 shadow">
-              <RotateCcw className="w-6 h-6" />
+          <div className="bg-emerald-50/60 border border-emerald-200 rounded-2xl p-5 sm:p-6 text-center">
+            <div className="w-11 h-11 bg-emerald-600 text-white rounded-full flex items-center justify-center mx-auto mb-2.5 shadow-sm">
+              <RotateCcw className="w-5 h-5" />
             </div>
-            <h4 className="font-extrabold text-stone-900 text-lg mb-2">Garantia Incondicional de 7 Dias</h4>
+            <h4 className="font-extrabold text-stone-900 text-base sm:text-lg mb-1.5">
+              Garantia Incondicional de 7 Dias
+            </h4>
             <p className="text-xs sm:text-sm text-stone-600 max-w-md mx-auto leading-relaxed">
-              Confiamos tanto na qualidade e beleza do nosso Mini Jesus que se você não se apaixonar ao receber, devolvemos 100% do seu dinheiro sem burocracia.
+              Você compra com tranquilidade total: se não amar o seu Mini Jesus ao receber em casa, devolvemos 100% do seu dinheiro sem burocracia.
             </p>
           </div>
 
           {/* FAQ Accordion */}
           <div>
-            <div className="text-center mb-6">
-              <span className="text-xs font-bold uppercase tracking-wider text-red-700 bg-red-50 px-3 py-1 rounded-full border border-red-100">
-                Dúvidas Frequentes
-              </span>
-              <h3 className="text-xl font-extrabold text-stone-900 mt-2">
+            <div className="text-center mb-5">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-red-700">
+                Tire suas dúvidas
+              </p>
+              <h3 className="text-xl font-extrabold text-stone-900 mt-1">
                 Perguntas Frequentes
               </h3>
             </div>
 
-            <div className="space-y-3">
+            <div className="space-y-2.5">
               {[
                 {
                   q: "Qual é o tamanho exato do Mini Jesus?",
-                  a: "Ele possui aproximadamente 7 cm de altura, tamanho ideal para ser colocado no painel do carro, escrivaninha ou estante sem atrapalhar a visão."
+                  a: "Ele tem aproximadamente 7 cm de altura — tamanho ideal para painel do carro, mesa de trabalho, estante ou ao lado da Bíblia sem atrapalhar a visão."
                 },
                 {
-                  q: "Como é feito o pagamento?",
-                  a: "O pagamento é 100% seguro e processado instantaneamente via PIX. Você copia a chave no checkout e conclui no app do seu banco."
+                  q: "Como funciona o pagamento?",
+                  a: "É super simples: ao preencher seu endereço no checkout, você clica em Copiar Pix (o valor já vai preenchido automaticamente), paga no app do seu banco e confirma o pedido."
                 },
                 {
-                  q: "Qual o prazo e valor do frete?",
-                  a: "Enviamos para todo o Brasil! O frete fixo é de R$ 25,00, e nas compras acima de 10 unidades o frete é totalmente GRÁTIS."
+                  q: "Entregam para a minha cidade? Quanto custa o frete?",
+                  a: "Sim, enviamos para todo o Brasil com embalagem protegida! O frete fixo é de R$ 25,00, e a partir de 10 unidades o frete é totalmente grátis."
                 },
                 {
-                  q: "O material é resistente?",
-                  a: "Sim! Produzido com material de alta durabilidade e acabamento impecável, resistente ao sol moderado e uso diário."
+                  q: "O que acontece depois que eu confirmar o pedido?",
+                  a: "Seu pedido fica registrado na hora e nossa equipe entra em contato diretamente no seu WhatsApp para confirmar tudo e passar os detalhes do envio."
+                },
+                {
+                  q: "O material é resistente para usar no carro?",
+                  a: "Sim! Produzido com material resistente e ótimo acabamento para uso diário em carro, escritório ou casa."
                 }
               ].map((item, idx) => {
                 const isOpen = openFaq === idx;
                 return (
-                  <div key={idx} className="border border-stone-200 rounded-xl overflow-hidden bg-stone-50/50">
+                  <div key={idx} className="border border-stone-200 rounded-xl overflow-hidden bg-stone-50/40">
                     <button
+                      type="button"
                       onClick={() => setOpenFaq(isOpen ? null : idx)}
-                      className="w-full p-4 text-left font-bold text-stone-900 text-sm flex items-center justify-between gap-4 cursor-pointer hover:bg-stone-100/60 transition-all"
+                      className="w-full p-3.5 sm:p-4 text-left font-bold text-stone-900 text-xs sm:text-sm flex items-center justify-between gap-4 cursor-pointer hover:bg-stone-100/60 transition-colors"
                     >
                       <span>{item.q}</span>
-                      <span className="text-red-700 font-extrabold text-lg">{isOpen ? '−' : '+'}</span>
+                      <span className="text-red-700 font-extrabold text-base shrink-0">{isOpen ? '−' : '+'}</span>
                     </button>
                     {isOpen && (
-                      <div className="px-4 pb-4 text-xs sm:text-sm text-stone-600 leading-relaxed border-t border-stone-200 pt-3">
+                      <div className="px-3.5 sm:px-4 pb-3.5 sm:pb-4 text-xs sm:text-sm text-stone-600 leading-relaxed border-t border-stone-200 pt-2.5">
                         {item.a}
                       </div>
                     )}
@@ -753,25 +968,44 @@ export default function App() {
         </section>
 
         {/* Persuasive Final CTA Banner (Before Footer) */}
-        <section className="bg-gradient-to-r from-red-800 via-red-700 to-amber-700 rounded-2xl p-6 sm:p-10 text-white text-center mb-10 shadow-xl relative overflow-hidden">
-          <div className="absolute -right-10 -bottom-10 w-40 h-40 bg-white/10 rounded-full blur-2xl"></div>
-          <h3 className="text-2xl sm:text-3xl font-extrabold mb-3">Garanta já o seu Mini Jesus</h3>
-          <p className="text-sm sm:text-base text-red-100 max-w-lg mx-auto mb-6">
-            Não deixe para depois. Leve proteção, fé e beleza para o seu dia a dia ou presenteie quem você ama.
-          </p>
-          <button
-            onClick={handleOpenCheckout}
-            className="bg-white text-red-700 hover:bg-stone-100 font-extrabold py-4 px-8 rounded-2xl shadow-2xl text-base sm:text-lg transition-all transform hover:scale-105 active:scale-95 cursor-pointer inline-flex items-center gap-3"
-          >
-            <span>Quero Meu Jesuizinho 🙏</span>
-            <ArrowRight className="w-5 h-5" />
-          </button>
+        <section className="bg-gradient-to-br from-red-800 via-red-700 to-amber-700 rounded-2xl p-6 sm:p-9 text-white mb-8 shadow-xl overflow-hidden">
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-5 sm:gap-8 text-center sm:text-left">
+            <div className="w-24 h-28 sm:w-28 sm:h-36 rounded-xl overflow-hidden shrink-0 border-2 border-amber-200/80 shadow-lg bg-stone-100">
+              <img
+                src="/assets/aistudio/IMG_9508_efca787f.jpeg"
+                alt="Mini Jesus Sentado 7 cm"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover object-[50%_58%]"
+              />
+            </div>
+            <div className="max-w-md space-y-3">
+              <h3 className="text-2xl sm:text-3xl font-extrabold leading-tight text-balance">
+                Pequeno no tamanho, gigante no significado
+              </h3>
+              <p className="text-xs sm:text-sm text-red-100 leading-relaxed">
+                Garanta o seu Mini Jesus Sentado agora mesmo e leve paz, proteção e carinho para o seu dia a dia — ou para alguém especial.
+              </p>
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={() => handleOpenCheckout()}
+                  className="bg-white text-red-700 hover:bg-stone-100 font-extrabold py-3.5 px-7 rounded-xl shadow-xl text-sm sm:text-base transition-transform active:scale-95 cursor-pointer inline-flex items-center gap-2"
+                >
+                  <span>Quero Meu Jesuizinho 🙏</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+              <p className="text-[11px] text-amber-100/90">
+                Compra segura · Envio para todo o Brasil · Garantia de 7 dias
+              </p>
+            </div>
+          </div>
         </section>
 
         {/* Footer (Clean) */}
         <footer className="text-center text-xs text-stone-500 py-6 border-t border-stone-200">
           <p className="font-semibold text-stone-700 mb-1">Mini Jesus Sentado • Todos os direitos reservados</p>
-          <p>Enviamos para todo o Brasil • Checkout seguro via Pix.</p>
+          <p>Enviamos para todo o Brasil • Compra segura.</p>
           <button
             type="button"
             onClick={() => setIsAdminOpen(true)}
@@ -786,7 +1020,7 @@ export default function App() {
       {/* Sticky Mobile Bottom CTA Bar - COMPACT BUTTON ONLY */}
       <div className="sm:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur border-t border-stone-200 px-3 py-2 shadow-2xl z-40">
         <button
-          onClick={handleOpenCheckout}
+          onClick={() => handleOpenCheckout()}
           className="w-full bg-red-700 hover:bg-red-800 active:bg-red-900 text-white font-extrabold py-2.5 px-4 rounded-xl shadow-md flex items-center justify-center gap-2 text-sm cursor-pointer"
         >
           <Lock className="w-3.5 h-3.5 text-yellow-300" />
@@ -794,18 +1028,37 @@ export default function App() {
         </button>
       </div>
 
-      {/* COMPACT & TRUSTWORTHY LIVE SALES TOAST */}
+      {/* COMPACT E-COMMERCE PURCHASE NOTIFICATION */}
       {salesNotification && (
-        <div className="fixed bottom-16 sm:bottom-6 left-3 z-50 bg-white/95 backdrop-blur border border-stone-200/80 shadow-lg rounded-xl p-2.5 flex items-center gap-2.5 animate-slide-up max-w-[260px]">
-          <div className="w-7 h-7 bg-emerald-100 text-emerald-700 rounded-full flex items-center justify-center shrink-0 font-bold text-xs">
-            ✓
+        <div
+          aria-live="polite"
+          className={`fixed bottom-[60px] sm:bottom-5 left-2.5 z-50 bg-white/95 backdrop-blur-sm border border-stone-200/90 shadow-lg shadow-stone-900/10 rounded-xl p-1.5 pr-3 flex items-center gap-2.5 max-w-[242px] pointer-events-none transition-all duration-300 ease-out ${
+            isToastVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'
+          }`}
+        >
+          <div className="relative w-9 h-9 shrink-0">
+            <img
+              src="/assets/aistudio/IMG_9508_efca787f.jpeg"
+              alt="Mini Jesus Sentado"
+              referrerPolicy="no-referrer"
+              className="w-full h-full rounded-lg object-cover object-[50%_58%] bg-stone-100 border border-stone-200/80"
+            />
+            <span className="absolute -bottom-1 -right-1 w-3.5 h-3.5 bg-emerald-600 text-white rounded-full flex items-center justify-center ring-2 ring-white">
+              <Check className="w-2 h-2 stroke-[3.5]" />
+            </span>
           </div>
-          <div className="text-[11px] leading-tight">
-            <div className="font-bold text-stone-900 truncate">
-              {salesNotification.name} <span className="font-normal text-stone-500">({salesNotification.state})</span>
+          <div className="min-w-0 leading-tight">
+            <div className="text-[11px] text-stone-700 truncate">
+              <strong className="font-bold text-stone-900">{salesNotification.firstName}</strong>{' '}
+              <span className="text-stone-500">({salesNotification.state})</span> comprou
             </div>
-            <div className="text-stone-600">
-              Comprou <strong className="text-red-700">{salesNotification.units} {salesNotification.units === 1 ? 'unidade' : 'unidades'}</strong> {salesNotification.timeAgo}
+            <div className="text-[10.5px] text-stone-500 truncate mt-0.5">
+              <strong className="font-semibold text-red-700">
+                {salesNotification.units === 1
+                  ? '1 Mini Jesus'
+                  : `Kit ${salesNotification.units} Mini Jesus`}
+              </strong>{' '}
+              · {salesNotification.timeAgo}
             </div>
           </div>
         </div>
